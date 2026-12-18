@@ -13,6 +13,19 @@
 .nav-cta { text-align: center; }
 #begin-inquiry { scroll-margin-top: 1rem; }
 
+.site-footer { flex-wrap: wrap; }
+.site-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem 1rem;
+}
+.site-footer nav a {
+  padding-block: .35rem;
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+.site-footer nav a:hover { color: var(--white); }
+
 @media (max-width: 760px) {
   .topbar .nav-wrap {
     height: auto;

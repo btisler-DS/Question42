@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { INTERROGATIVES } from "../../lib/question42";
 import { HistoryPage } from "../history-page";
 import styles from "../history.module.css";
+import { deployedSource, quantumInquiry, repository, researchLicense, softwareLicense } from "../site-chrome";
 
 export const metadata: Metadata = {
   title: "The 2002 project | Question42",
@@ -133,9 +134,12 @@ export default function ResearchPage() {
         <h2 id="open-science">An open-science project</h2>
         <p>Question42 is conceived as an open scientific investigation. Its purpose is to make the study of inquiry accessible to participants, researchers and anyone interested in examining how questions relate to one another.</p>
         <p>The project&apos;s intention is to make its source code, research methods and published findings available for examination, discussion and evaluation.</p>
+        <p>The application code is available in the public <a href={repository}>Question42 source repository on GitHub</a> under the <a href={softwareLicense}>GNU Affero General Public License v3.0 only</a>.{deployedSource && <> <a href={deployedSource}>Source for this deployed version</a>.</>}</p>
+        <p>The original Question42 historical account, research overview and three conceptual illustrations are available under <a href={researchLicense}>Creative Commons Attribution 4.0 International</a>, with attribution to Bruce Tisler.</p>
         <p>Your participation contributes to a growing collection of human inquiry. Submitted questions, answers, responses and chosen display names are visible to other visitors.</p>
+        <p>Participant submissions and display names are outside the software and research licenses.</p>
         <p>What might we discover about ourselves when we can observe the questions we collectively ask?</p>
-        <p><a href="https://github.com/btisler-DS/Question42">Question42 source repository on GitHub</a></p>
+        <p>Explore the broader research program at <a href={quantumInquiry}>Quantum Inquiry</a>.</p>
       </section>
 
       <section aria-labelledby="references">

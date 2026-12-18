@@ -2,6 +2,12 @@
 
 Reconstruction of Bruce Tisler’s 2002 question42 project. The shared question exchange supports questions, answers, responses, categories (including Philosophy), manual inquiry assessments and the recorded relationship field. Proposed links associated with any of the three recorded inquiry conditions are retained separately from graph edges. No automated semantic classification or post-submission review is implemented.
 
+## Licenses
+
+The Question42 application code is licensed under the GNU Affero General Public License v3.0 only (`AGPL-3.0-only`). See [LICENSE](LICENSE). The original Question42 research text and conceptual illustrations identified in [LICENSES.md](LICENSES.md) are licensed under Creative Commons Attribution 4.0 International (`CC-BY-4.0`). Participant submissions, display names, private data, and other Quantum Inquiry repositories are outside these grants. Third-party components retain their own licenses and notices.
+
+The [public Question42 repository](https://github.com/btisler-DS/Question42) provides the application source. Git-connected Vercel builds link to the revision they were built from when `VERCEL_GIT_COMMIT_SHA` is available. When distributing a modified network deployment, provide access to that version’s corresponding source as required by Section 13 of the AGPL.
+
 ## Vercel deployment
 
 This is a Next.js App Router project. The Vercel Neon integration supplies the server-only `DATABASE_URL`. Keep `SUBMISSION_HASH_SECRET` as a Vercel Production Secret with at least 32 random bytes. Use a separate database and a separate secret for any environment that accepts test submissions. Keep the production secret stable across deploys so retries and rolling limits are associated with the same source.

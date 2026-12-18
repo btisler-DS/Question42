@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Mark, SiteFooter } from "./site-chrome";
+import { Mark } from "./site-chrome";
 import styles from "./history.module.css";
 
 export function HistoryPage({
@@ -36,7 +36,6 @@ export function HistoryPage({
           <div className={styles.content}>{children}</div>
         </article>
       </main>
-      <SiteFooter />
     </>
   );
 }
