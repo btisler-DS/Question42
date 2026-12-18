@@ -12,6 +12,9 @@ for (const condition of INQUIRY_CONDITIONS) {
 test('unassessed explicit links remain visible', () => {
   assert.equal(graphTarget({relatedTo:'original-question',inquiryCondition:''}), 'original-question');
 });
+test('historical annotations outside the three specified conditions do not suppress an explicit link', () => {
+  assert.equal(graphTarget({relatedTo:'original-question',inquiryCondition:'Historical note'}),'original-question');
+});
 test('questions without a relationship remain independent', () => {
   assert.equal(graphTarget({relatedTo:null,inquiryCondition:''}), null);
 });

@@ -4,7 +4,13 @@ Reconstruction of Bruce Tisler’s 2002 question42 project. The shared question 
 
 ## Vercel deployment
 
-This is a Next.js App Router project. Connect a dedicated Neon Postgres database through the Vercel Marketplace to set `DATABASE_URL`. Set `SUBMISSION_HASH_SECRET` to a random secret (32 bytes or more) as an encrypted environment variable. Pull these variables into an untracked `.env.local` using Vercel CLI, and run `npm run db:init` against the intended database. Do not reuse production credentials for unrelated environments. Redeploy after configuration. Without storage or submission-protection credentials, the API reports that it is not configured; it does not fabricate records.
+This is a Next.js App Router project. The Vercel Neon integration supplies the server-only `DATABASE_URL`. Keep `SUBMISSION_HASH_SECRET` as a Vercel Production Secret with at least 32 random bytes. Use a separate database and a separate secret for any environment that accepts test submissions. Keep the production secret stable across deploys so retries and rolling limits are associated with the same source.
+
+Use Node 22 and run `npm ci`. With the intended database configured for the current process, run `npm run db:init`, then `node --env-file-if-exists=.env.local scripts/verify-db.mjs --require-ready`. For the Vercel-linked production project, an authorized operator can use `vercel env run --environment production -- npm run db:init` and `vercel env run --environment production -- node scripts/verify-db.mjs --require-ready`. The initialization creates tables and indexes if missing, updates the submission functions, and inserts no data. The verifier reports metadata and row counts without credentials or submission text. Redeploy after configuration. Unavailable storage is reported as an error.
+
+## Public collection and relationships
+
+The complete collection uses stable next/previous pages. Category filters and search apply across the database, and **Top 42** ranks matching questions by their full response counts. Responses load in pages for the question being viewed. The related-question picker can search and page through the complete collection. The field draws approved explicit links when both endpoints are on the current page, and reports links whose targets are outside the view. Visitors can open a target from the question detail. The three specified, manually recorded assessments preserve the proposed link and withhold it from the graph.
 
 ## Submission protections
 
@@ -12,4 +18,8 @@ The initial configurable-in-source policy admits 12 accepted questions/replies p
 
 ## Local checks
 
-`npm install`, `npm test`, `npm run typecheck`, `npm run build`. Set up a dedicated test database and run `npm run db:init` before testing writes. The original ChatGPT Site shares neither code hosting nor storage with this deployment; no private submissions have been migrated.
+`npm ci`, `npm test`, `npm run typecheck`, `npm run build`. The SQL tests use a separate PGlite PostgreSQL database and exercise pagination, both rate limits, retries, and the stored assessments. Use a separate test database for browser and API writes. The original ChatGPT Site shares neither code hosting nor storage with this deployment.
+
+## Rollback
+
+Promote the prior production deployment in Vercel, or revert the release commit and redeploy if the prior deployment needs current environment variables. Keep the Neon database attached. The pagination migration is additive and the submission functions retain the prior signatures. Do not drop the tables or restore an older database merely to roll back the interface, since doing so can discard public submissions.

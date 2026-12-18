@@ -1,5 +1,6 @@
 import { CATEGORIES, INTERROGATIVES, INQUIRY_CONDITIONS } from '../../../lib/question42';
-import { listQuestions, insertQuestion, clientKey, requestId, RequestError } from '../../../lib/storage';
+import { listQuestions, getQuestion, insertQuestion, clientKey, requestId, RequestError } from '../../../lib/storage';
+import { decodeCursor } from '../../../lib/collection';
 export const dynamic='force-dynamic';
 export const runtime='nodejs';
 function field(body:Record<string,unknown>, name:string, max:number){
@@ -8,7 +9,30 @@ function field(body:Record<string,unknown>, name:string, max:number){
   return value.trim();
 }
 const fail=(error:unknown)=>{if(error instanceof RequestError)return Response.json({error:error.message},{status:error.status,headers:error.retryAfter?{'Retry-After':String(error.retryAfter)}:{}});console.error('Question storage operation failed.');return Response.json({error:'Could not access question storage.'},{status:503})};
-export async function GET(){try{return Response.json({questions:await listQuestions()},{headers:{'Cache-Control':'no-store'}})}catch(e){return fail(e)}}
+export async function GET(request: Request) {
+  try {
+    const {searchParams: params} = new URL(request.url);
+    const headers = {'Cache-Control':'no-store'};
+    const id = params.get('id');
+    if (id !== null) {
+      if (!id || id.length > 90) throw new RequestError('Invalid question identifier.',400);
+      const question = await getQuestion(id);
+      if (!question) throw new RequestError('The referenced question no longer exists.',404);
+      return Response.json({question},{headers});
+    }
+    const category = params.get('category') || '';
+    const search = (params.get('search') || '').trim();
+    const view = params.get('view') || 'recent';
+    if (category && !CATEGORIES.includes(category as typeof CATEGORIES[number])) throw new RequestError('Invalid category.',400);
+    if (search.length > 200 || (view !== 'recent' && view !== 'top')) throw new RequestError('Invalid collection options.',400);
+    const cursor = decodeCursor(params.get('cursor'));
+    if (view === 'top' && cursor) throw new RequestError('Top 42 is a single view.',400);
+    const result = await listQuestions({category,search,top:view === 'top',cursor},params.get('stats') !== '0');
+    return Response.json(result,{headers});
+  } catch (e) {
+    return fail(e instanceof RangeError ? new RequestError('Invalid page cursor.',400) : e);
+  }
+}
 export async function POST(request:Request){
   try{
     const contentLength=Number(request.headers.get('content-length')||0);

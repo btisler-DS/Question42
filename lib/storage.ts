@@ -1,6 +1,7 @@
 import { neon } from '@neondatabase/serverless';
 import { createHmac } from 'node:crypto';
 import type { Question, ResponseEntry } from './question42';
+import { collectionStats, findQuestion, questionPage, replyColumns, responsePage } from './collection';
 
 export class RequestError extends Error {
   constructor(message:string, readonly status:number, readonly retryAfter?:number) {super(message)}
@@ -10,18 +11,27 @@ function getSql() {
   if(!url) throw new RequestError('Shared question storage is not configured yet.',503);
   return neon(url);
 }
-export type NewQuestion=Omit<Question,'responses'>;
-const questionCols = 'id, question, answer, author, category, interrogative, relative_direction AS "relativeDirection", value_score AS "valueScore", action_value_rating AS "actionValueRating", action_value_score AS "actionValueScore", related_to AS "relatedTo", inquiry_condition AS "inquiryCondition", created_at AS "createdAt"';
-const replyCols = 'id, question_id AS "questionId", author, body, relative_connection AS "relativeConnection", created_at AS "createdAt"';
-export async function listQuestions():Promise<Question[]> {
-  const sql=getSql();
-  const [qs,rs]=await sql.transaction([
-    sql.query('SELECT '+questionCols+' FROM questions ORDER BY created_at DESC,id DESC LIMIT 500'),
-    sql.query('SELECT '+replyCols+' FROM responses ORDER BY created_at DESC,id DESC LIMIT 5000'),
+export type NewQuestion=Omit<Question,'relatedQuestion'|'responseCount'>;
+function readQuery() {
+  const sql = getSql();
+  return (text: string, params?: unknown[]) => sql.query(text, params);
+}
+export async function listQuestions(options: Parameters<typeof questionPage>[1], includeStats: boolean) {
+  const query = readQuery();
+  const [result, stats] = await Promise.all([questionPage(query, options), includeStats ? collectionStats(query) : null]);
+  return {questions: result.items, nextCursor: result.nextCursor, stats};
+}
+export function getQuestion(id: string) {
+  return findQuestion(readQuery(), id);
+}
+export async function listResponses(id: string, cursor: Parameters<typeof responsePage>[2]) {
+  const query = readQuery();
+  const [match, result] = await Promise.all([
+    query('SELECT id FROM questions WHERE id = $1', [id]),
+    responsePage(query, id, cursor),
   ]);
-  const grouped=new Map<string,ResponseEntry[]>();
-  for(const r of rs as ResponseEntry[]){const list=grouped.get(r.questionId)||[];list.push(r);grouped.set(r.questionId,list)}
-  return (qs as NewQuestion[]).map(q=>({...q,responses:grouped.get(q.id)||[]}));
+  if (!match.length) throw new RequestError('The referenced question no longer exists.', 404);
+  return {responses: result.items, nextCursor: result.nextCursor};
 }
 export async function clientKey(request:Request) {
   const secret=process.env.SUBMISSION_HASH_SECRET;
@@ -40,16 +50,16 @@ export async function insertQuestion(row:NewQuestion,key:string,request:string):
   const sql=getSql();
   const values=await sql`SELECT status, record_id AS "recordId" FROM submit_question(${key}, ${request}, ${JSON.stringify(row)}::jsonb)`;
   checkStatus(values[0]?.status);
-  const id=String(values[0].recordId);
-  const result=await sql.query('SELECT '+questionCols+' FROM questions WHERE id=$1',[id]);
-  const replies=await sql.query('SELECT '+replyCols+' FROM responses WHERE question_id=$1 ORDER BY created_at DESC',[id]);
-  return {...(result[0] as NewQuestion),responses:replies as ResponseEntry[]};
+  const result = await getQuestion(String(values[0].recordId));
+  if (!result) throw new RequestError('The saved question could not be loaded.', 503);
+  return result;
 }
 export async function insertResponse(row:ResponseEntry,key:string,request:string):Promise<ResponseEntry>{
   const sql=getSql();
   const values=await sql`SELECT status, record_id AS "recordId" FROM submit_response(${key}, ${request}, ${JSON.stringify(row)}::jsonb)`;
   checkStatus(values[0]?.status);
-  const result=await sql.query('SELECT '+replyCols+' FROM responses WHERE id=$1',[String(values[0].recordId)]);
+  const result=await sql.query('SELECT '+replyColumns+' FROM responses WHERE id=$1',[String(values[0].recordId)]);
+  if (!result.length) throw new RequestError('The saved response could not be loaded.',503);
   return result[0] as ResponseEntry;
 }
 function checkStatus(status:unknown) {
