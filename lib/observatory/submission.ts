@@ -1,6 +1,6 @@
 import { CATEGORIES } from '../question42.ts';
 
-export const PARTICIPATION_NOTICE = 'Question42 is an open-science research project. Your question, proposed solution, responses, chosen display name, category and associated submission metadata may be publicly available as research data for independent investigation. Contributions are fixed once submitted and cannot be edited or removed through the website. You may participate using a name, nickname or anonymously.';
+export const PARTICIPATION_NOTICE = 'Question42 is an open-science research project. The question, proposed solution or response you contribute, your chosen display name, any selected category and the submission time will be publicly available and downloadable for independent research. You may participate using a name, nickname or anonymously. Accepted contributions cannot be edited or removed through the participant interface.';
 export const DOWNLOAD_NOTICE = 'Researchers may download and retain copies of the public dataset.';
 export const UNRECORDED_CATEGORY = 'Unrecorded';
 

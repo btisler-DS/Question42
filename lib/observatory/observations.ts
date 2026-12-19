@@ -10,6 +10,11 @@ export type Cohort = { category: string; from: string; through: string; search: 
 export const EMPTY_COHORT: Cohort = { category: '', from: '', through: '', search: '', solution: 'any' };
 export const SYNTHETIC_RELEASES = ['reference-100-v1', 'reference-1000-v1', 'reference-10000-v1'] as const;
 export type ReleaseId = typeof SYNTHETIC_RELEASES[number];
+export type ActualReleaseId = `actual-v1-${string}`;
+export type DatasetId = ReleaseId | ActualReleaseId;
+export function isActualRelease(value: string): value is ActualReleaseId {
+  return /^actual-v1-(0|[1-9]\d{0,17})$/.test(value);
+}
 export const UNRECORDED = 'Unrecorded';
 export const SCHEMA = 'question42-observations@1';
 

@@ -21,25 +21,31 @@ function getSql() {
 }
 type NewQuestion=Pick<Question,'id'|'question'|'answer'|'author'|'category'|'createdAt'>;
 type NewResponse=Omit<ResponseEntry,'relativeConnection'>;
+export function researchMode() {
+  const mode = process.env.Q42_RESEARCH_MODE;
+  return mode === 'public' || mode === 'collect' ? mode : 'previous';
+}
 export function readQuery() {
   const sql = getSql();
   return (text: string, params?: unknown[]) => sql.query(text, params);
 }
 export async function listQuestions(options: Parameters<typeof questionPage>[1], includeStats: boolean) {
   const query = readQuery();
-  const [result, stats] = await Promise.all([questionPage(query, options), includeStats ? collectionStats(query) : null]);
+  const publishedOnly = researchMode() !== 'previous';
+  const [result, stats] = await Promise.all([questionPage(query, {...options,publishedOnly}), includeStats ? collectionStats(query,publishedOnly) : null]);
   return {questions: result.items, nextCursor: result.nextCursor, stats};
 }
 export function getQuestion(id: string) {
-  return findQuestion(readQuery(), id);
+  return findQuestion(readQuery(), id, researchMode() !== 'previous');
 }
 export async function listResponses(id: string, cursor: Parameters<typeof responsePage>[2]) {
   const query = readQuery();
+  const publishedOnly = researchMode() !== 'previous';
   const [match, result] = await Promise.all([
-    query('SELECT id FROM questions WHERE id = $1', [id]),
-    responsePage(query, id, cursor),
+    findQuestion(query,id,publishedOnly),
+    responsePage(query, id, cursor,publishedOnly),
   ]);
-  if (!match.length) throw new RequestError('The referenced question no longer exists.', 404);
+  if (!match) throw new RequestError('The referenced question no longer exists.', 404);
   return {responses: result.items, nextCursor: result.nextCursor};
 }
 export async function clientKey(request:Request) {
@@ -57,9 +63,10 @@ export function requestId(body:Record<string,unknown>):string {
 }
 export async function insertQuestion(row:NewQuestion,key:string,request:string):Promise<Question>{
   const sql=getSql();
-  const values=await sql`SELECT status, record_id AS "recordId" FROM submit_question(${key}, ${request}, ${JSON.stringify({
+  const admission = researchMode() === 'previous' ? 'submit_question' : 'q42_submit_public_question';
+  const values=await sql.query(`SELECT status, record_id AS "recordId" FROM ${admission}($1, $2, $3::jsonb)`,[key,request,JSON.stringify({
     ...row, interrogative:'', relativeDirection:'', valueScore:'', actionValueRating:'', actionValueScore:'', inquiryCondition:'', relatedTo:null,
-  })}::jsonb)`;
+  })]);
   checkStatus(values[0]?.status);
   const result = await getQuestion(String(values[0].recordId));
   if (!result) throw new RequestError('The saved question could not be loaded.', 503);
@@ -67,7 +74,8 @@ export async function insertQuestion(row:NewQuestion,key:string,request:string):
 }
 export async function insertResponse(row:NewResponse,key:string,request:string):Promise<ResponseEntry>{
   const sql=getSql();
-  const values=await sql`SELECT status, record_id AS "recordId" FROM submit_response(${key}, ${request}, ${JSON.stringify({...row,relativeConnection:''})}::jsonb)`;
+  const admission = researchMode() === 'previous' ? 'submit_response' : 'q42_submit_public_response';
+  const values=await sql.query(`SELECT status, record_id AS "recordId" FROM ${admission}($1, $2, $3::jsonb)`,[key,request,JSON.stringify({...row,relativeConnection:''})]);
   checkStatus(values[0]?.status);
   const result=await sql.query('SELECT '+replyColumns+' FROM responses WHERE id=$1',[String(values[0].recordId)]);
   if (!result.length) throw new RequestError('The saved response could not be loaded.',503);
@@ -77,5 +85,6 @@ function checkStatus(status:unknown) {
   if(status==='ok'||status==='duplicate')return;
   if(status==='rate_limited')throw new RequestError('Too many submissions. Please wait a minute; your text has been preserved.',429,60);
   if(status==='missing_reference')throw new RequestError('The referenced question no longer exists.',404);
+  if(status==='research_inactive')throw new RequestError('Publication is being prepared. Please try submitting again shortly.',503);
   throw new RequestError('The submission could not be recorded.',503);
 }

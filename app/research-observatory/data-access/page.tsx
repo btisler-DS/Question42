@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteHeader } from '../../site-chrome';
+import { researchMode } from '../../../lib/storage';
 import styles from '../observatory.module.css';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Research data access | Question42',
@@ -21,6 +24,7 @@ const resources = [
 ] as const;
 
 export default function DataAccessPage() {
+  const showActual = researchMode() === 'public';
   return <><SiteHeader section="observatory" /><main className={[styles.page, styles.library].join(' ')}>
     <header className={styles.intro}><h1>Research data access</h1>
       <p>Choose a pinned release, define your selection, and carry its observations and manifest into your own tools.</p>
@@ -33,8 +37,10 @@ export default function DataAccessPage() {
         <li>Download the selected JSON and its selection manifest. Keep the release identifier, filters, and fingerprint with your work.</li>
         <li>Compute the SHA-256 of the downloaded file and compare it with <code>selectionSha256</code>. Use the raw file as downloaded, since changing its formatting changes the fingerprint.</li>
       </ol>
-      <p>Available reference releases are synthetic. The Exchange and downloadable research releases have separate access paths.</p>
+      <p>Reference releases use synthetic observations. The catalogue labels participant releases and synthetic releases separately.</p>
       <div className={styles.actions}>
+        {showActual && <><a href="/api/observatory/actual/manifest">Current participant manifest</a>
+          <a href="/api/observatory/actual/export">Download current participant observations</a></>}
         <a href={reference + '/export' + study}>Example selection JSON</a>
         <a href={reference + '/manifest' + study}>Example selection manifest</a>
         <Link href="/research-observatory/library#data-dictionary">Canonical data dictionary</Link>
@@ -44,6 +50,7 @@ export default function DataAccessPage() {
     <section className={styles.panel} aria-labelledby="read-api">
       <h2 id="read-api">Read-only API</h2>
       <p>Use <code>/api/observatory/{'{release}'}/{'{resource}'}</code> on the Observatory site. The catalogue supplies release identifiers.</p>
+      {showActual && <p>The <code>actual</code> alias redirects to the latest pinned participant release. Reuse the pinned identifier and matching selection fingerprint to reproduce a download.</p>}
       <p>Use the same category, inclusive UTC question dates (<code>from</code> and <code>through</code>), search text, and solution filter across your requests. Related responses remain in the cohort even if their timestamps fall after the question date range.</p>
       <p>For question and response pages, use the returned <code>nextOffset</code> until it is null. <code>limit</code> defaults to 25 and accepts up to 500.</p>
       <div className={styles.tableWrap} role="region" aria-label="Read resources" tabIndex={0}>
@@ -53,6 +60,7 @@ export default function DataAccessPage() {
             <tr key={name}><th scope="row"><code>{name}</code></th><td>{description}</td></tr>)}</tbody>
         </table>
       </div>
+      <p>In your analysis, join responses to questions using <code>sourceQuestionId</code> and <code>questionId</code>. When comparing external datasets, document their sources, time alignment and missing dates, and keep your results separate from the raw download.</p>
       <p><Link href="/research-observatory/library">Reproduce the reference study or create a variation</Link></p>
     </section>
   </main></>;

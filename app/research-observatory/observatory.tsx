@@ -3,8 +3,8 @@
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { CATEGORIES } from '../../lib/question42';
-import { EMPTY_COHORT, SYNTHETIC_RELEASES, UNRECORDED, cohortParams, parseCohort,
-  type Cohort, type OriginalQuestion, type RecordedResponse, type ReleaseId, type summarize, type followUp,
+import { EMPTY_COHORT, SYNTHETIC_RELEASES, UNRECORDED, isActualRelease, cohortParams, parseCohort,
+  type Cohort, type OriginalQuestion, type RecordedResponse, type DatasetId, type ActualReleaseId, type summarize, type followUp,
 } from '../../lib/observatory/observations';
 import type { categorySequence } from '../../lib/observatory/relations';
 import { ObservationMap } from './observation-map';
@@ -14,7 +14,7 @@ const views = ['Corpus', 'Conversation', 'Temporal', 'Comparative', 'Relational'
 type View = typeof views[number];
 type Overview = ReturnType<typeof summarize>;
 type Page<T> = { items: T[]; total: number; nextOffset: number | null };
-type Manifest = { sha256: string; selectionSha256: string; schema: string; activityFrom: string; activityThrough: string;
+type Manifest = { sha256: string; selectionSha256: string; schema: string; activityFrom: string | null; activityThrough: string | null;
   counts: Pick<Overview, 'questions' | 'solutions' | 'responses' | 'withResponses'> };
 type Study = { cutoff: string; days: number; cohorts: ReturnType<typeof followUp> };
 export type Relations = { nodes: [string, string, number][]; recordedAssociations: number; analytical: ReturnType<typeof categorySequence> };
@@ -22,7 +22,7 @@ export type Relations = { nodes: [string, string, number][]; recordedAssociation
 const number = (value: number) => value.toLocaleString('en-US');
 const percentage = (n: number, d: number) => d ? `${(100 * n / d).toFixed(1)}%` : '—';
 
-function resource(release: ReleaseId, endpoint: string, filter: Cohort, extras?: Record<string, string>) {
+function resource(release: DatasetId, endpoint: string, filter: Cohort, extras?: Record<string, string>) {
   const params = cohortParams(filter);
   for (const [key, value] of Object.entries(extras ?? {})) params.set(key, value);
   return `/api/observatory/${release}/${endpoint}${params.size ? `?${params}` : ''}`;
@@ -90,7 +90,7 @@ function PageControls({ label, offset, next, pageSize, change }: { label: string
   </nav>;
 }
 
-function QuestionList({ release, filter, onOpen, picker = false }: { release: ReleaseId; filter: Cohort; onOpen: (row: OriginalQuestion) => void; picker?: boolean }) {
+function QuestionList({ release, filter, onOpen, picker = false }: { release: DatasetId; filter: Cohort; onOpen: (row: OriginalQuestion) => void; picker?: boolean }) {
   const [offset, setOffset] = useState(0);
   const page = useJson<Page<OriginalQuestion>>(resource(release, 'questions', filter, { offset: String(offset) }));
   return <Result state={page}>{value => <>
@@ -104,7 +104,7 @@ function QuestionList({ release, filter, onOpen, picker = false }: { release: Re
   </>}</Result>;
 }
 
-function Conversation({ release, filter, question, onClear }: { release: ReleaseId; filter: Cohort; question: OriginalQuestion; onClear: () => void }) {
+function Conversation({ release, filter, question, onClear }: { release: DatasetId; filter: Cohort; question: OriginalQuestion; onClear: () => void }) {
   const [offset, setOffset] = useState(0);
   const replies = useJson<Page<RecordedResponse>>(resource(release, 'responses', filter, { questionId: question.questionId, offset: String(offset) }));
   return <article>
@@ -148,7 +148,7 @@ function describe(filter: Cohort) {
     filter.solution === 'any' ? '' : `solution ${filter.solution}`, filter.search ? `search “${filter.search}”` : ''].filter(Boolean).join(' · ');
 }
 
-function Comparison({ release, filter, a }: { release: ReleaseId; filter: Cohort; a: Overview }) {
+function Comparison({ release, filter, a }: { release: DatasetId; filter: Cohort; a: Overview }) {
   const [other, setOther] = useState<Cohort>({ ...EMPTY_COHORT, category: UNRECORDED });
   const [days, setDays] = useState(7);
   const b = useJson<Overview>(resource(release, 'overview', other));
@@ -165,7 +165,7 @@ function Comparison({ release, filter, a }: { release: ReleaseId; filter: Cohort
         <tr><th scope="row">Responses</th><td>{number(a.responses)}</td><td>{number(value.responses)}</td></tr>
         <tr><th scope="row">Questions with responses</th><td>{number(a.withResponses)} ({percentage(a.withResponses, a.questions)})</td><td>{number(value.withResponses)} ({percentage(value.withResponses, value.questions)})</td></tr>
       </tbody></table></div>}</Result>
-    <h3>Reference study within Cohort A</h3>
+    <h3>{isActualRelease(release) ? "Fixed-window follow-up within Cohort A" : "Reference study within Cohort A"}</h3>
     <p>Compare questions with and without a proposed solution using equal observation windows. A question enters this analysis when its full follow-up window ends by the pinned dataset cutoff.</p>
     <label className={styles.shortLabel}>Follow-up window<select value={days} onChange={event => setDays(Number(event.target.value))}>
       <option value={1}>1 day</option><option value={3}>3 days</option><option value={7}>7 days</option><option value={14}>14 days</option>
@@ -181,13 +181,16 @@ function Comparison({ release, filter, a }: { release: ReleaseId; filter: Cohort
   </>;
 }
 
-function Relational({ release, filter }: { release: ReleaseId; filter: Cohort }) {
+function Relational({ release, filter }: { release: DatasetId; filter: Cohort }) {
   const data = useJson<Relations>(resource(release, 'relations', filter));
   return <Result state={data}>{value => <ObservationMap data={value} />}</Result>;
 }
 
-export function Observatory({ initialRelease, initialCohort }: { initialRelease: ReleaseId; initialCohort: Cohort }) {
+export function Observatory({ initialRelease, initialCohort, actualHead, unavailableActual }: {
+  initialRelease: DatasetId; initialCohort: Cohort; actualHead: ActualReleaseId | null; unavailableActual: boolean;
+}) {
   const [release, setRelease] = useState(initialRelease);
+  const isActual = isActualRelease(release);
   const [filter, setFilter] = useState(initialCohort);
   const [view, setView] = useState<View>('Corpus');
   const [question, setQuestion] = useState<OriginalQuestion | null>(null);
@@ -196,7 +199,7 @@ export function Observatory({ initialRelease, initialCohort }: { initialRelease:
   const overview = useJson<Overview>(resource(release, 'overview', filter));
   const cohortKey = release + cohortParams(filter).toString();
 
-  function update(next: ReleaseId, selection: Cohort) {
+  function update(next: DatasetId, selection: Cohort) {
     setRelease(next);
     setFilter(selection);
     setQuestion(null);
@@ -217,9 +220,13 @@ export function Observatory({ initialRelease, initialCohort }: { initialRelease:
       <Link href="/research-observatory/library">Open Research Library</Link>
     </header>
     <section className={styles.panel} aria-labelledby="dataset-catalogue">
-      <div className={styles.line}><h2 id="dataset-catalogue">Dataset catalogue</h2><strong className={styles.chip}>Synthetic research data</strong></div>
-      <p>Each release contains constructed questions and responses. Current participant access remains governed by the Exchange.</p>
-      <label className={styles.shortLabel}>Pinned dataset<select value={release} onChange={event => update(event.target.value as ReleaseId, filter)}>
+      <div className={styles.line}><h2 id="dataset-catalogue">Dataset catalogue</h2><strong className={styles.chip}>{isActual ? "Participant observations" : "Synthetic research data"}</strong></div>
+      <p>{isActual ? "Download exact accepted questions and responses. A pinned release remains unchanged as the collection grows." :
+        "The reference releases contain constructed questions and responses for demonstration and methodological exercises."}</p>
+      {unavailableActual && <p role="alert" className={styles.error}>The participant dataset is temporarily unavailable.</p>}
+      <label className={styles.shortLabel}>Pinned dataset<select value={release} onChange={event => update(event.target.value as DatasetId, filter)}>
+        {actualHead && <option value={actualHead}>Participant observations · latest ({actualHead})</option>}
+        {isActual && release !== actualHead && <option value={release}>Participant observations · pinned ({release})</option>}
         {SYNTHETIC_RELEASES.map((item, index) => <option key={item} value={item}>Reference · {number(100 * 10 ** index)} questions · v1</option>)}
       </select></label>
       <Result state={manifest}>{value => <>
@@ -229,7 +236,7 @@ export function Observatory({ initialRelease, initialCohort }: { initialRelease:
           <div><dt>Responses</dt><dd>{number(value.counts.responses)}</dd></div>
           <div><dt>Questions with responses</dt><dd>{number(value.counts.withResponses)}</dd></div>
         </dl>
-        <p className={styles.meta}>{value.activityFrom} through {value.activityThrough} UTC · <code>{value.schema}</code> · SHA-256 <code>{value.sha256.slice(0, 12)}…</code></p>
+        <p className={styles.meta}>{value.activityFrom ? `${value.activityFrom} through ${value.activityThrough} UTC` : "No dated observations yet"} · <code>{value.schema}</code> · SHA-256 <code>{value.sha256.slice(0, 12)}…</code></p>
       </>}</Result>
       <div className={styles.actions}><button className={styles.button} onClick={openSelection}>Explore this dataset</button>
         <Link href="/research-observatory/library#data-dictionary">Data dictionary</Link>

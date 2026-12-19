@@ -1,4 +1,5 @@
-import { getRelease, fingerprint } from '../../../../../lib/observatory/releases';
+import { fingerprint } from '../../../../../lib/observatory/releases';
+import { getDataset, getPublicHead } from '../../../../../lib/observatory/data-source';
 import { followUp, parseCohort, selectObservations, summarize } from '../../../../../lib/observatory/observations';
 import { categorySequence } from '../../../../../lib/observatory/relations';
 
@@ -6,22 +7,43 @@ export const dynamic = 'force-dynamic';
 const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 const resources = new Set(['manifest', 'overview', 'questions', 'responses', 'export', 'relations', 'study']);
 
+function streamedJson(value: unknown, extra: Record<string, string> = {}) {
+  const body = JSON.stringify(value);
+  const encoder = new TextEncoder();
+  let offset = 0;
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (offset === body.length) { controller.close(); return; }
+      let end = Math.min(offset + 32_768, body.length);
+      const last = body.charCodeAt(end - 1);
+      if (end < body.length && last >= 0xd800 && last <= 0xdbff) end--;
+      controller.enqueue(encoder.encode(body.slice(offset, end)));
+      offset = end;
+    },
+  });
+  return new Response(stream, { headers: {...headers, 'Content-Type':'application/json; charset=utf-8', ...extra} });
+}
+
 export async function GET(request: Request, context: { params: Promise<{ dataset: string; resource: string }> }) {
   const { dataset, resource } = await context.params;
   if (!resources.has(resource)) return Response.json({ error: 'Unknown resource.' }, { status: 404, headers });
   try {
-    const release = getRelease(dataset);
-    if (!release) return Response.json({ error: 'Only pinned synthetic releases are available in this Gateway.' }, { status: 404, headers });
-    const params = new URL(request.url).searchParams;
+    const url = new URL(request.url);
+    if (dataset === 'actual') {
+      const head = await getPublicHead();
+      if (!head) return Response.json({ error: 'Participant observations are not available in this environment.' }, { status: 404, headers });
+      return new Response(null,{status:307,headers:{...headers,Location:`/api/observatory/${head}/${resource}${url.search}`}});
+    }
+    const release = await getDataset(dataset);
+    if (!release) return Response.json({ error: 'This pinned release is unavailable.' }, { status: 404, headers });
+    const params = url.searchParams;
     const selection = parseCohort(params);
     const raw = selectObservations(release.raw, selection);
     if (resource === 'manifest') return Response.json({ ...release.manifest, selection, selectionSha256: fingerprint(raw),
       selectionCounts: { questions: raw.questions.length, responses: raw.responses.length },
     }, { headers });
     if (resource === 'overview') return Response.json(summarize(raw), { headers });
-    if (resource === 'export') return new Response(JSON.stringify(raw), { headers: {
-      ...headers, 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="${dataset}-observations.json"`,
-    } });
+    if (resource === 'export') return streamedJson(raw, {'Content-Disposition': `attachment; filename="${dataset}-observations.json"`});
     if (resource === 'study') {
       const days = Number(params.get('days') ?? 7);
       if (!Number.isInteger(days) || days < 1 || days > 90) throw new RangeError('Follow-up window must be 1 to 90 days.');
@@ -45,9 +67,9 @@ export async function GET(request: Request, context: { params: Promise<{ dataset
     if (id && resource === 'responses' && !raw.questions.some(row => row.questionId === id)) {
       return Response.json({ error: 'The source question is outside this selection.' }, { status: 404, headers });
     }
-    return Response.json({ items: rows.slice(offset, offset + limit), total: rows.length,
+    return streamedJson({ items: rows.slice(offset, offset + limit), total: rows.length,
       nextOffset: offset + limit < rows.length ? offset + limit : null,
-    }, { headers });
+    });
   } catch (error) {
     return error instanceof RangeError ? Response.json({ error: error.message }, { status: 400, headers }) :
       Response.json({ error: 'The release could not be verified or opened.' }, { status: 503, headers });

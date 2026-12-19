@@ -21,6 +21,13 @@ await db.query(`INSERT INTO responses(id, question_id, author, body, created_at,
   VALUES ($1, $2, $3, $4, $5, $6)`, [
   'isolated-response', 'isolated-example', 'Example responder', 'Who could keep the list current?', '2024-02-01T18:00:00.000Z', 'Archived response connection',
 ]);
+const actual = process.argv.includes('--actual');
+if (actual) {
+  await db.exec(await readFile(resolve(repo, 'db/research-publication.sql'), 'utf8'));
+  const { rows:[baseline] } = await db.query(`SELECT encode(sha256(convert_to(to_jsonb(q)::text,'UTF8')),'hex') AS question,
+    encode(sha256(convert_to(to_jsonb(r)::text,'UTF8')),'hex') AS response FROM questions q JOIN responses r ON q.id = r.question_id`);
+  await db.query('SELECT q42_activate_publication($1,$2,$3,$4)', ['isolated-example','isolated-response',baseline.question,baseline.response]);
+}
 
 const relay = createServer(async (request, response) => {
   const header = request.headers['neon-connection-string'];
@@ -54,6 +61,7 @@ relay.listen(0, '127.0.0.1');
 await once(relay, 'listening');
 const port = Number(process.env.Q42_PREVIEW_PORT ?? 8844);
 const env = { ...process.env, DATABASE_URL: connection, SUBMISSION_HASH_SECRET: secret, NEXT_TELEMETRY_DISABLED: '1',
+  Q42_RESEARCH_MODE: actual ? 'public' : '',
   Q42_TEST_SQL_ENDPOINT: `http://127.0.0.1:${relay.address().port}/sql`,
   NODE_OPTIONS: `--import=${new URL('./observatory-neon-preload.mjs', import.meta.url)}`,
 };

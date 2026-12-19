@@ -10,7 +10,7 @@ The [Research Observatory](https://question42.net/research-observatory) is the e
 - [Participation and research data use](docs/participation-and-data-use.md)
 - [Historical Research Explorer source](legacy/)
 
-The catalogue identifies which data are available. Its synthetic releases contain constructed observations and operate separately from the Exchange. Derived methods and results are separate from the original records.
+The catalogue provides pinned releases of eligible participant observations. The [current manifest](https://question42.net/api/observatory/actual/manifest) resolves to the latest pinned release and its fingerprint. Synthetic releases contain constructed observations for testing, demonstration and methods. Derived methods and results are separate from the original records.
 
 ## Source and license
 
