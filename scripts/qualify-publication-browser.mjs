@@ -76,6 +76,17 @@ try {
     sourceQuestionId:q.id,responseText:response,displayName:'Anonymous',submittedAt:r.createdAt}] });
   assert.deepEqual(Object.keys(raw.questions[0]),manifest.questionFields);
   assert.deepEqual(Object.keys(raw.responses[0]),manifest.responseFields);
+  const schema = await json('/observatory-reference/observation-schema.json');
+  assert.equal(schema.additionalProperties,false);
+  assert.deepEqual(schema.required,['questions','responses']);
+  assert.deepEqual(schema.$defs.question.required,manifest.questionFields);
+  assert.deepEqual(schema.$defs.response.required,manifest.responseFields);
+  assert.equal(schema.$defs.question.additionalProperties,false);
+  assert.equal(schema.$defs.response.additionalProperties,false);
+  const isoTime = new RegExp(schema.$defs.time.pattern);
+  assert.match(q.createdAt,isoTime);
+  assert.match(r.createdAt,isoTime);
+  assert.doesNotMatch(q.createdAt.replace('.',':'),isoTime);
   assert.deepEqual((await json(base + 'questions' + filters)).items,raw.questions);
   assert.deepEqual((await json(base + 'responses' + filters + '&questionId=' + q.id)).items,raw.responses);
   assert.deepEqual(await json(base + 'export?category=Art'),{questions:[],responses:[]});
