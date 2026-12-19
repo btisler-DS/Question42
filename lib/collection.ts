@@ -12,8 +12,8 @@ const questionColumns = `q.id, q.question, q.answer, q.author, q.category, q.int
   q.related_to AS "relatedTo", q.inquiry_condition AS "inquiryCondition",
   q.created_at AS "createdAt", related.question AS "relatedQuestion"`;
 export const replyColumns = 'id, question_id AS "questionId", author, body, relative_connection AS "relativeConnection", created_at AS "createdAt"';
-const searchCondition = `($1 = '' OR q.category = $1) AND ($2 = '' OR
-  strpos(lower(concat_ws(' ', q.question, q.answer, q.author, q.category, q.interrogative)), lower($2)) > 0)`;
+const searchCondition = `($1 = '' OR q.category = CASE WHEN $1 = 'Unrecorded' THEN '' ELSE $1 END) AND ($2 = '' OR
+  strpos(lower(concat_ws(' ', q.question, q.answer, q.author, q.category)), lower($2)) > 0)`;
 
 export function decodeCursor(text: string | null): Cursor | null {
   if (text === null) return null;

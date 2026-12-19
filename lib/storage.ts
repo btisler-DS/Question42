@@ -1,4 +1,4 @@
-import { neon } from '@neondatabase/serverless';
+import { neon, neonConfig } from '@neondatabase/serverless';
 import { createHmac } from 'node:crypto';
 import type { Question, ResponseEntry } from './question42';
 import { collectionStats, findQuestion, questionPage, replyColumns, responsePage } from './collection';
@@ -9,10 +9,19 @@ export class RequestError extends Error {
 function getSql() {
   const url=process.env.DATABASE_URL;
   if(!url) throw new RequestError('Shared question storage is not configured yet.',503);
+  // The reserved preview hostname can only be reached through the loopback test relay.
+  if(new URL(url).hostname==='db.observatory-preview.invalid') {
+    const relay=process.env.Q42_TEST_SQL_ENDPOINT;
+    if(!relay||!/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}\/sql$/.test(relay)) {
+      throw new RequestError('Isolated question storage is not configured.',503);
+    }
+    neonConfig.fetchEndpoint=relay;
+  }
   return neon(url);
 }
-export type NewQuestion=Omit<Question,'relatedQuestion'|'responseCount'>;
-function readQuery() {
+type NewQuestion=Pick<Question,'id'|'question'|'answer'|'author'|'category'|'createdAt'>;
+type NewResponse=Omit<ResponseEntry,'relativeConnection'>;
+export function readQuery() {
   const sql = getSql();
   return (text: string, params?: unknown[]) => sql.query(text, params);
 }
@@ -48,15 +57,17 @@ export function requestId(body:Record<string,unknown>):string {
 }
 export async function insertQuestion(row:NewQuestion,key:string,request:string):Promise<Question>{
   const sql=getSql();
-  const values=await sql`SELECT status, record_id AS "recordId" FROM submit_question(${key}, ${request}, ${JSON.stringify(row)}::jsonb)`;
+  const values=await sql`SELECT status, record_id AS "recordId" FROM submit_question(${key}, ${request}, ${JSON.stringify({
+    ...row, interrogative:'', relativeDirection:'', valueScore:'', actionValueRating:'', actionValueScore:'', inquiryCondition:'', relatedTo:null,
+  })}::jsonb)`;
   checkStatus(values[0]?.status);
   const result = await getQuestion(String(values[0].recordId));
   if (!result) throw new RequestError('The saved question could not be loaded.', 503);
   return result;
 }
-export async function insertResponse(row:ResponseEntry,key:string,request:string):Promise<ResponseEntry>{
+export async function insertResponse(row:NewResponse,key:string,request:string):Promise<ResponseEntry>{
   const sql=getSql();
-  const values=await sql`SELECT status, record_id AS "recordId" FROM submit_response(${key}, ${request}, ${JSON.stringify(row)}::jsonb)`;
+  const values=await sql`SELECT status, record_id AS "recordId" FROM submit_response(${key}, ${request}, ${JSON.stringify({...row,relativeConnection:''})}::jsonb)`;
   checkStatus(values[0]?.status);
   const result=await sql.query('SELECT '+replyColumns+' FROM responses WHERE id=$1',[String(values[0].recordId)]);
   if (!result.length) throw new RequestError('The saved response could not be loaded.',503);

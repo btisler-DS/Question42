@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Question42 canonical observations v1",
+  "type": "object",
+  "required": ["questions", "responses"],
+  "additionalProperties": false,
+  "properties": {
+    "questions": { "type": "array", "items": { "$ref": "#/$defs/question" } },
+    "responses": { "type": "array", "items": { "$ref": "#/$defs/response" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "minLength": 1 },
+    "time": { "type": "string", "format": "date-time", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$" },
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["questionId", "originalQuestion", "proposedSolution", "displayName", "category", "submittedAt"],
+      "properties": {
+        "questionId": { "$ref": "#/$defs/id" },
+        "originalQuestion": { "type": "string", "minLength": 1 },
+        "proposedSolution": { "type": "string" },
+        "displayName": { "type": "string", "minLength": 1 },
+        "category": { "enum": [null, "Art", "Business", "Computing", "Family", "Government", "Integrity", "Life", "Personally", "Philosophy", "Relationships", "Spirituality", "Trust"] },
+        "submittedAt": { "$ref": "#/$defs/time" }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["responseId", "sourceQuestionId", "responseText", "displayName", "submittedAt"],
+      "properties": {
+        "responseId": { "$ref": "#/$defs/id" },
+        "sourceQuestionId": { "$ref": "#/$defs/id" },
+        "responseText": { "type": "string", "minLength": 1 },
+        "displayName": { "type": "string", "minLength": 1 },
+        "submittedAt": { "$ref": "#/$defs/time" }
+      }
+    }
+  }
+}

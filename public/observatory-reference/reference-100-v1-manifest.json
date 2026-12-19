@@ -1,0 +1,118 @@
+{
+  "release": "reference-100-v1",
+  "schema": "question42-observations@1",
+  "version": 1,
+  "source": "synthetic",
+  "generator": "observatory-reference@1",
+  "sha256": "cc5ec243bc63fca25b1faddd699cd34e97010a0e4f1835071f5a9e5aeff9301e",
+  "counts": {
+    "questions": 100,
+    "solutions": 43,
+    "responses": 347,
+    "withResponses": 86
+  },
+  "categories": [
+    [
+      "Art",
+      7
+    ],
+    [
+      "Business",
+      8
+    ],
+    [
+      "Computing",
+      8
+    ],
+    [
+      "Family",
+      8
+    ],
+    [
+      "Government",
+      7
+    ],
+    [
+      "Integrity",
+      8
+    ],
+    [
+      "Life",
+      8
+    ],
+    [
+      "Personally",
+      8
+    ],
+    [
+      "Philosophy",
+      7
+    ],
+    [
+      "Relationships",
+      8
+    ],
+    [
+      "Unrecorded",
+      23
+    ]
+  ],
+  "activityFrom": "2024-01-01",
+  "activityThrough": "2024-02-19",
+  "cutoff": "2024-03-01T00:00:00.000Z",
+  "questionFields": [
+    "questionId",
+    "originalQuestion",
+    "proposedSolution",
+    "displayName",
+    "category",
+    "submittedAt"
+  ],
+  "responseFields": [
+    "responseId",
+    "sourceQuestionId",
+    "responseText",
+    "displayName",
+    "submittedAt"
+  ],
+  "contentEncoding": "UTF-8 JSON; object field order as documented; no insignificant whitespace",
+  "environment": "Synthetic reference fixture; no participant or operational data",
+  "study": {
+    "selection": {
+      "category": "",
+      "from": "2024-01-08",
+      "through": "2024-02-09",
+      "search": "",
+      "solution": "any"
+    },
+    "selectionSha256": "a10b8139bcbc00f80da326d681840b7020c6dd067d223834f78adb7884788b02",
+    "expected": {
+      "withSolution": {
+        "eligible": 30,
+        "withResponse": 28,
+        "responses": 112,
+        "firstResponseHours": 191
+      },
+      "withoutSolution": {
+        "eligible": 41,
+        "withResponse": 32,
+        "responses": 126,
+        "firstResponseHours": 221
+      }
+    },
+    "alternative": {
+      "withSolution": {
+        "eligible": 30,
+        "withResponse": 28,
+        "responses": 52,
+        "firstResponseHours": 191
+      },
+      "withoutSolution": {
+        "eligible": 41,
+        "withResponse": 32,
+        "responses": 61,
+        "firstResponseHours": 221
+      }
+    }
+  }
+}

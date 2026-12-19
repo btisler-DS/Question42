@@ -1,31 +1,19 @@
 # Question42
 
-Reconstruction of Bruce Tisler’s 2002 question42 project. The shared question exchange supports questions, answers, responses, categories (including Philosophy), manual inquiry assessments and the recorded relationship field. Proposed links associated with any of the three recorded inquiry conditions are retained separately from graph edges. No automated semantic classification or post-submission review is implemented.
+Question42 is an open observational environment for human inquiry, based on Bruce Tisler's 2002 project. The Exchange records original questions, optional proposed solutions and responses. Contributors may choose a display name or remain anonymous and can deliberately select a category.
 
-## Licenses
+The [Research Observatory](https://question42.net/research-observatory) is the entry point for the catalogue, Corpus, Conversation, Temporal, Comparative and optional Relational views. The Open Research Library explains the reference study and supplies a pinned synthetic dataset, manifest and Python notebook. These materials can be used independently of the website.
 
-The Question42 application code is licensed under the GNU Affero General Public License v3.0 only (`AGPL-3.0-only`). See [LICENSE](LICENSE). The original Question42 research text and conceptual illustrations identified in [LICENSES.md](LICENSES.md) are licensed under Creative Commons Attribution 4.0 International (`CC-BY-4.0`). Participant submissions, display names, private data, and other Quantum Inquiry repositories are outside these grants. Third-party components retain their own licenses and notices.
+- [Data access and read-only API](docs/observatory-api.md)
+- [Canonical data dictionary](docs/data-dictionary.md) and [JSON schema](public/observatory-reference/observation-schema.json)
+- [Reference study artifacts](public/observatory-reference/) and [reproduction instructions](docs/reference-study.md)
+- [Participation and research data use](docs/participation-and-data-use.md)
+- [Historical Research Explorer source](legacy/)
 
-The [public Question42 repository](https://github.com/btisler-DS/Question42) provides the application source. Git-connected Vercel builds link to the revision they were built from when `VERCEL_GIT_COMMIT_SHA` is available. When distributing a modified network deployment, provide access to that version’s corresponding source as required by Section 13 of the AGPL.
+The catalogue identifies which data are available. Its synthetic releases contain constructed observations and operate separately from the Exchange. Derived methods and results are separate from the original records.
 
-## Vercel deployment
+## Source and license
 
-This is a Next.js App Router project. The Vercel Neon integration supplies the server-only `DATABASE_URL`. Keep `SUBMISSION_HASH_SECRET` as a Vercel Production Secret with at least 32 random bytes. Use a separate database and a separate secret for any environment that accepts test submissions. Keep the production secret stable across deploys so retries and rolling limits are associated with the same source.
+The application is provided under [GNU Affero General Public License v3.0 only](LICENSE). The original research material identified in [LICENSES.md](LICENSES.md) is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Participant submissions, display names, private data and other Quantum Inquiry repositories are outside these grants. Dependencies retain their own terms.
 
-Use Node 22 and run `npm ci`. With the intended database configured for the current process, run `npm run db:init`, then `node --env-file-if-exists=.env.local scripts/verify-db.mjs --require-ready`. For the Vercel-linked production project, an authorized operator can use `vercel env run --environment production -- npm run db:init` and `vercel env run --environment production -- node scripts/verify-db.mjs --require-ready`. The initialization creates tables and indexes if missing, updates the submission functions, and inserts no data. The verifier reports metadata and row counts without credentials or submission text. Redeploy after configuration. Unavailable storage is reported as an error.
-
-## Public collection and relationships
-
-The complete collection uses stable next/previous pages. Category filters and search apply across the database, and **Top 42** ranks matching questions by their full response counts. Responses load in pages for the question being viewed. The related-question picker can search and page through the complete collection. The field draws approved explicit links when both endpoints are on the current page, and reports links whose targets are outside the view. Visitors can open a target from the question detail. The three specified, manually recorded assessments preserve the proposed link and withhold it from the graph.
-
-## Submission protections
-
-The initial configurable-in-source policy admits 12 accepted questions/replies per source per rolling minute and 240 globally. Source keys are HMACs of the Vercel-provided client IP and are not displayed or used for question classification. Receipt records are pruned after a day on subsequent submissions. Request IDs prevent retried submissions from creating duplicates; a distinct submission with identical wording is permitted. The database transaction lock protects concurrent writes. Rate limits are initial pilot settings; distributed abuse, upstream request floods, and false positives on shared networks still need monitoring and platform safeguards. Public submissions are visible to other visitors.
-
-## Local checks
-
-`npm ci`, `npm test`, `npm run typecheck`, `npm run build`. The SQL tests use a separate PGlite PostgreSQL database and exercise pagination, both rate limits, retries, and the stored assessments. Use a separate test database for browser and API writes. The original ChatGPT Site shares neither code hosting nor storage with this deployment.
-
-## Rollback
-
-Promote the prior production deployment in Vercel, or revert the release commit and redeploy if the prior deployment needs current environment variables. Keep the Neon database attached. The pagination migration is additive and the submission functions retain the prior signatures. Do not drop the tables or restore an older database merely to roll back the interface, since doing so can discard public submissions.
+The [Question42 source repository](https://github.com/btisler-DS/Question42) provides the application code. Where a deployed build identifies its revision, the website links to that revision. Use Node 22 and the lockfile when building the application. Run `npm ci`, `npm test`, `npm run typecheck`, and `npm run build` to check source changes.

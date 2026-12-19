@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Mark } from "./site-chrome";
+import { SiteHeader } from "./site-chrome";
 import styles from "./history.module.css";
 
 export function HistoryPage({
@@ -13,18 +13,7 @@ export function HistoryPage({
 }) {
   return (
     <>
-      <header className="topbar">
-        <div className="nav-wrap">
-          <Link className="brand" href="/" aria-label="Question42.net home">
-            <Mark/><span>question<span className="brand42">42</span><small>.net</small></span>
-          </Link>
-          <nav className="primary-nav" aria-label="Main navigation">
-            <Link className="nav-link" href="/">Question42 exchange</Link>
-            <Link className="nav-link" href={alternate.href}>{alternate.label}</Link>
-          </nav>
-          <Link className="nav-cta" href="/#begin-inquiry">Ask a question</Link>
-        </div>
-      </header>
+      <SiteHeader section="history" />
       <main>
         <article>
           <header className={styles.hero}>
@@ -33,7 +22,7 @@ export function HistoryPage({
               {lead}
             </div>
           </header>
-          <div className={styles.content}>{children}</div>
+          <div className={styles.content}>{children}<p><Link href={alternate.href}>{alternate.label}</Link></p></div>
         </article>
       </main>
     </>
